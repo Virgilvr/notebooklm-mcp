@@ -1,0 +1,17 @@
+# Tests
+pytest==8.3.4
+pytest-asyncio==0.24.0
+pytest-cov==6.0.0
+httpx==0.28.1
+
+# Linting / formatting
+ruff==0.8.4
+
+# Type checking
+mypy==1.13.0
+sqlalchemy[mypy]==2.0.36
+types-pandas-stubs==2.2.3.0
+
+# Security scanning
+bandit[toml]==1.8.0
+pip-audit==2.7.3

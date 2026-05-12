@@ -1,0 +1,224 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+    paths:
+      - "fuel_audit_api/**"
+      - ".github/workflows/docker.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "fuel_audit_api/**"
+      - ".github/workflows/docker.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/fuel-audit-api
+
+jobs:
+  # ── 1. Build + Trivy scan ─────────────────────────────────────────────────
+  build-and-scan:
+    name: Build & Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+
+    outputs:
+      image-digest: ${{ steps.build.outputs.digest }}
+      image-tag: ${{ steps.meta.outputs.tags }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Metadata: tags y labels ──────────────────────────────────────────
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            # main → :latest + :sha-<commit>
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=sha-,format=short
+            # v1.2.3 → :1.2.3 + :1.2 + :1
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            # PRs → :pr-<number>
+            type=ref,event=pr,prefix=pr-
+          labels: |
+            org.opencontainers.image.title=Fuel Audit API
+            org.opencontainers.image.description=API REST para auditoría de combustible
+            org.opencontainers.image.vendor=${{ github.repository_owner }}
+
+      # ── Caché de capas Docker ────────────────────────────────────────────
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Cache Docker layers
+        uses: actions/cache@v4
+        with:
+          path: /tmp/.buildx-cache
+          key: buildx-${{ runner.os }}-${{ hashFiles('fuel_audit_api/Dockerfile', 'fuel_audit_api/requirements.txt') }}
+          restore-keys: buildx-${{ runner.os }}-
+
+      # ── Login (solo en push, no en PR) ───────────────────────────────────
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── Build ────────────────────────────────────────────────────────────
+      - name: Build image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: fuel_audit_api
+          file: fuel_audit_api/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          # En PR solo build, no push; en push a main/tags, push
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=local,src=/tmp/.buildx-cache
+          cache-to: type=local,dest=/tmp/.buildx-cache-new,mode=max
+          provenance: true
+          sbom: true  # genera Software Bill of Materials
+
+      # Rotate cache (evita que crezca indefinidamente)
+      - name: Move cache
+        run: |
+          rm -rf /tmp/.buildx-cache
+          mv /tmp/.buildx-cache-new /tmp/.buildx-cache
+
+      # ── Trivy — escaneo de vulnerabilidades ──────────────────────────────
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          # En PR escaneamos el tar local; en push escaneamos la imagen publicada
+          image-ref: >-
+            ${{ github.event_name == 'pull_request'
+                && format('{0}/{1}:pr-{2}', env.REGISTRY, env.IMAGE_NAME, github.event.number)
+                || format('{0}/{1}:sha-{2}', env.REGISTRY, env.IMAGE_NAME, github.sha) }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"   # no falla aquí — el upload maneja la severidad
+
+      - name: Upload Trivy SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy
+
+      - name: Fail on CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: >-
+            ${{ github.event_name == 'pull_request'
+                && format('{0}/{1}:pr-{2}', env.REGISTRY, env.IMAGE_NAME, github.event.number)
+                || format('{0}/{1}:sha-{2}', env.REGISTRY, env.IMAGE_NAME, github.sha) }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # ── 2. Smoke test — levantar la imagen y verificar /health ───────────────
+  smoke-test:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    needs: build-and-scan
+    if: github.event_name != 'pull_request'
+
+    services:
+      postgres:
+        image: postgres:16.4-alpine
+        env:
+          POSTGRES_USER: smoke_user
+          POSTGRES_PASSWORD: smoke_pass
+          POSTGRES_DB: smoke_db
+        options: >-
+          --health-cmd "pg_isready -U smoke_user -d smoke_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run API container and verify health
+        run: |
+          docker run -d \
+            --name smoke_api \
+            --network host \
+            -e DATABASE_URL="postgresql+asyncpg://smoke_user:smoke_pass@localhost:5432/smoke_db" \
+            -e CORS_ORIGINS="http://localhost:3000" \
+            -e UVICORN_WORKERS=1 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-$(echo ${{ github.sha }} | cut -c1-7)
+
+          # Esperar hasta 30 segundos a que la API responda
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:8000/health; then
+              echo "✔ Health check passed"
+              break
+            fi
+            if [ "$i" -eq 15 ]; then
+              echo "✘ API never became healthy"
+              docker logs smoke_api
+              exit 1
+            fi
+            sleep 2
+          done
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs smoke_api
+
+  # ── 3. Tag release — genera release en GitHub al pushear un tag ──────────
+  release:
+    name: GitHub Release
+    runs-on: ubuntu-latest
+    needs: [build-and-scan, smoke-test]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes and publish
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          make_latest: true
+          body: |
+            ## Docker image
+
+            ```bash
+            docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+            ```
+
+            ### Images published
+            ${{ needs.build-and-scan.outputs.image-tag }}
