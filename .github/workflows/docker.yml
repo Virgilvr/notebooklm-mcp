@@ -14,6 +14,10 @@ on:
       - ".github/workflows/docker.yml"
   workflow_dispatch:
 
+# Permiso base mínimo. build-and-scan y release elevan explícitamente los suyos.
+permissions:
+  contents: read
+
 concurrency:
   group: docker-${{ github.ref }}
   cancel-in-progress: true
@@ -105,7 +109,9 @@ jobs:
 
       # ── Trivy — escaneo de vulnerabilidades ──────────────────────────────
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+        # Pinned a versión específica — @master es un vector de supply chain attack.
+        # Actualizar con: gh release list -R aquasecurity/trivy-action | head -1
+        uses: aquasecurity/trivy-action@0.30.0
         with:
           # En PR escaneamos el tar local; en push escaneamos la imagen publicada
           image-ref: >-
@@ -126,7 +132,7 @@ jobs:
           category: trivy
 
       - name: Fail on CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@0.30.0
         with:
           image-ref: >-
             ${{ github.event_name == 'pull_request'

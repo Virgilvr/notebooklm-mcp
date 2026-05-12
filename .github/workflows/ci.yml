@@ -12,6 +12,11 @@ on:
       - "fuel_audit_api/**"
       - ".github/workflows/ci.yml"
 
+# Permiso mínimo a nivel de workflow. Cada job eleva solo lo que necesita.
+# Evita que el GITHUB_TOKEN herede write por defecto (riesgo en repos públicos).
+permissions:
+  contents: read
+
 defaults:
   run:
     working-directory: fuel_audit_api
