@@ -1,0 +1,9 @@
+vehicle_id,driver_name,liters,fuel_type,station,cost_per_liter,total_cost,load_datetime,odometer_km,notes
+ABC-123,Juan Pérez,45.5,Diesel,YPF Av. Corrientes,1050.00,47775.00,2026-05-10 08:30:00,125000,
+ABC-123,Juan Pérez,45.5,Diesel,YPF Av. Corrientes,1050.00,47775.00,2026-05-10 08:30:00,125000,Duplicado intencional
+XYZ-456,María González,30.0,Nafta Super,Shell Palermo,980.50,29415.00,2026-05-11 07:00:00,85000,
+XYZ-456,María González,600.0,Nafta Super,Shell Palermo,980.50,588300.00,2026-05-11 14:00:00,85400,Litros excesivos
+DEF-789,Carlos López,0.5,GNC,GNC Central,320.00,160.00,2026-05-09 22:45:00,42000,Fuera de horario y litros bajos
+GHI-012,Ana Martínez,55.2,Diesel,Axion Belgrano,1020.00,56304.00,2026-05-12 09:15:00,200000,
+JKL-345,Roberto Silva,40.0,Nafta Premium,YPF Microcentro,1100.00,44000.00,2026-05-12 03:20:00,60000,Fuera de horario
+MNO-678,Laura Torres,22.8,Diesel,Shell Dock Sud,1050.00,23940.00,2026-05-08 11:00:00,310000,
