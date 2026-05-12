@@ -1,11 +1,14 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
-from app.schemas.fuel import AuditLogOut, AuditSummary, DuplicateGroup, FuelRecordOut, UploadResult
+from app.schemas.fuel import AuditSummary, DuplicateGroup, FuelRecordOut, UploadResult
 from app.services import fuel_audit
 
 router = APIRouter(prefix="/fuel", tags=["Combustible"])
+
+_ALLOWED_CONTENT_TYPES = {"text/csv", "application/csv", "application/octet-stream", "text/plain"}
 
 
 @router.post(
@@ -20,16 +23,32 @@ router = APIRouter(prefix="/fuel", tags=["Combustible"])
     ),
 )
 async def upload_csv(
+    request: Request,
     file: UploadFile = File(..., description="Archivo CSV con registros de combustible"),
     db: AsyncSession = Depends(get_db),
 ) -> UploadResult:
+    # Verificar extensión
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Solo se aceptan archivos .csv",
         )
 
-    content = await file.read()
+    # Verificar Content-Type (defensa en profundidad; la extensión puede ser falsificada)
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+    if content_type and content_type not in _ALLOWED_CONTENT_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"Content-Type '{content_type}' no permitido para CSV",
+        )
+
+    # Verificar tamaño leyendo con límite — evita cargar archivos gigantes en RAM
+    content = await file.read(settings.max_upload_bytes + 1)
+    if len(content) > settings.max_upload_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"El archivo supera el límite de {settings.max_upload_bytes // (1024*1024)} MB",
+        )
     if not content:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El archivo está vacío")
 
@@ -86,8 +105,12 @@ async def delete_record(record_id: int, db: AsyncSession = Depends(get_db)) -> N
     summary="Registros con litros inválidos",
     description="Devuelve registros cuya cantidad de litros está fuera del rango configurado.",
 )
-async def invalid_liters(db: AsyncSession = Depends(get_db)) -> list[FuelRecordOut]:
-    return await fuel_audit.get_invalid_liters(db)
+async def invalid_liters(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    db: AsyncSession = Depends(get_db),
+) -> list[FuelRecordOut]:
+    return await fuel_audit.get_invalid_liters(db, skip, limit)
 
 
 @router.get(
@@ -96,8 +119,12 @@ async def invalid_liters(db: AsyncSession = Depends(get_db)) -> list[FuelRecordO
     summary="Grupos de registros duplicados",
     description="Detecta registros con igual vehículo, fecha/hora y litros.",
 )
-async def duplicates(db: AsyncSession = Depends(get_db)) -> list[DuplicateGroup]:
-    return await fuel_audit.get_duplicates(db)
+async def duplicates(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    db: AsyncSession = Depends(get_db),
+) -> list[DuplicateGroup]:
+    return await fuel_audit.get_duplicates(db, skip, limit)
 
 
 @router.get(
@@ -106,8 +133,12 @@ async def duplicates(db: AsyncSession = Depends(get_db)) -> list[DuplicateGroup]
     summary="Cargas fuera de horario",
     description="Devuelve registros realizados fuera del horario permitido.",
 )
-async def out_of_hours(db: AsyncSession = Depends(get_db)) -> list[FuelRecordOut]:
-    return await fuel_audit.get_out_of_hours(db)
+async def out_of_hours(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    db: AsyncSession = Depends(get_db),
+) -> list[FuelRecordOut]:
+    return await fuel_audit.get_out_of_hours(db, skip, limit)
 
 
 @router.get(

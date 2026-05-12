@@ -29,88 +29,105 @@ COLUMN_ALIASES = {
     "observaciones": "notes",
 }
 
+_CSV_INJECTION_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
 
 def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
-    df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_")
-    df = df.rename(columns=COLUMN_ALIASES)
+    df = df.copy()
+    df.columns = df.columns.str.strip().str.lower().str.replace(" ", "_", regex=False)
+    return df.rename(columns=COLUMN_ALIASES)
+
+
+def sanitize_string_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Neutraliza CSV injection en columnas de texto prefijando con apóstrofe."""
+    str_cols = df.select_dtypes(include="object").columns
+    for col in str_cols:
+        df[col] = df[col].apply(_escape_csv_injection)
     return df
 
 
+def _escape_csv_injection(value: object) -> object:
+    if isinstance(value, str) and value.startswith(_CSV_INJECTION_PREFIXES):
+        return "'" + value
+    return value
+
+
 def validate_liters(df: pd.DataFrame) -> tuple[pd.Series, list[dict]]:
+    """
+    Retorna (valid_mask, issues).
+    NO modifica df — opera sobre una copia de la columna liters.
+    """
     issues: list[dict] = []
-    mask = pd.Series(True, index=df.index)
+    liters_numeric = pd.to_numeric(df["liters"], errors="coerce")
 
-    non_numeric = pd.to_numeric(df["liters"], errors="coerce").isna()
-    for idx in df[non_numeric].index:
-        issues.append({
-            "row": int(idx) + 2,
-            "vehicle_id": str(df.at[idx, "vehicle_id"]),
-            "load_datetime": str(df.at[idx, "load_datetime"]),
-            "liters": 0.0,
-            "issue": "Litros no numérico",
-        })
-    mask &= ~non_numeric
+    non_numeric = liters_numeric.isna()
+    for idx in df.index[non_numeric]:
+        issues.append(_issue(df, idx, "Litros no numérico"))
 
-    df["liters"] = pd.to_numeric(df["liters"], errors="coerce")
+    # Una sola máscara combinada — evita dos bucles separados
+    out_of_range = (liters_numeric < settings.min_liters) | (liters_numeric > settings.max_liters)
+    for idx in df.index[~non_numeric & out_of_range]:
+        issues.append(_issue(
+            df, idx,
+            f"Litros fuera de rango ({settings.min_liters}–{settings.max_liters})",
+            liters_override=float(liters_numeric.at[idx]),
+        ))
 
-    too_low = df["liters"] < settings.min_liters
-    too_high = df["liters"] > settings.max_liters
-
-    for idx in df[mask & too_low].index:
-        issues.append({
-            "row": int(idx) + 2,
-            "vehicle_id": str(df.at[idx, "vehicle_id"]),
-            "load_datetime": str(df.at[idx, "load_datetime"]),
-            "liters": float(df.at[idx, "liters"]),
-            "issue": f"Litros fuera de rango ({settings.min_liters}–{settings.max_liters})",
-        })
-
-    for idx in df[mask & too_high].index:
-        issues.append({
-            "row": int(idx) + 2,
-            "vehicle_id": str(df.at[idx, "vehicle_id"]),
-            "load_datetime": str(df.at[idx, "load_datetime"]),
-            "liters": float(df.at[idx, "liters"]),
-            "issue": f"Litros fuera de rango ({settings.min_liters}–{settings.max_liters})",
-        })
-
-    valid_mask = mask & ~too_low & ~too_high
+    valid_mask = ~non_numeric & ~out_of_range
     return valid_mask, issues
 
 
 def detect_duplicates(df: pd.DataFrame) -> tuple[pd.Series, list[dict]]:
+    """Detecta duplicados dentro del CSV (vehicle_id + load_datetime + liters)."""
     issues: list[dict] = []
     dup_keys = ["vehicle_id", "load_datetime", "liters"]
     duplicated = df.duplicated(subset=dup_keys, keep="first")
 
-    for idx in df[duplicated].index:
-        issues.append({
-            "row": int(idx) + 2,
-            "vehicle_id": str(df.at[idx, "vehicle_id"]),
-            "load_datetime": str(df.at[idx, "load_datetime"]),
-            "liters": float(df.at[idx, "liters"]),
-            "issue": "Registro duplicado (mismo vehículo, fecha y litros)",
-        })
+    for idx in df.index[duplicated]:
+        issues.append(_issue(df, idx, "Registro duplicado (mismo vehículo, fecha y litros)"))
 
     return duplicated, issues
 
 
 def detect_out_of_hours(df: pd.DataFrame) -> tuple[pd.Series, list[dict]]:
+    """
+    Detecta cargas fuera del horario configurado.
+    Asume que load_datetime ya es datetime64 (parseado por el caller).
+    """
     issues: list[dict] = []
-
-    hours = pd.to_datetime(df["load_datetime"], errors="coerce").dt.hour
+    hours = df["load_datetime"].dt.hour  # sin re-parsear: ya es datetime64
     out = (hours < settings.allowed_hour_start) | (hours >= settings.allowed_hour_end)
 
-    for idx in df[out].index:
-        issues.append({
-            "row": int(idx) + 2,
-            "vehicle_id": str(df.at[idx, "vehicle_id"]),
-            "load_datetime": str(df.at[idx, "load_datetime"]),
-            "liters": float(df.at[idx, "liters"]),
-            "issue": (
-                f"Carga fuera de horario permitido "
-                f"({settings.allowed_hour_start}:00–{settings.allowed_hour_end}:00)"
-            ),
-        })
+    for idx in df.index[out]:
+        issues.append(_issue(
+            df, idx,
+            f"Carga fuera de horario permitido "
+            f"({settings.allowed_hour_start}:00–{settings.allowed_hour_end}:00)",
+        ))
 
     return out, issues
+
+
+def _issue(
+    df: pd.DataFrame,
+    idx: int,
+    message: str,
+    liters_override: float | None = None,
+) -> dict:
+    raw_liters = df.at[idx, "liters"]
+    liters_val: float
+    if liters_override is not None:
+        liters_val = liters_override
+    else:
+        try:
+            liters_val = float(raw_liters)
+        except (ValueError, TypeError):
+            liters_val = 0.0
+
+    return {
+        "row": int(idx) + 2,  # +1 base-1, +1 fila de encabezado
+        "vehicle_id": str(df.at[idx, "vehicle_id"]),
+        "load_datetime": str(df.at[idx, "load_datetime"]),
+        "liters": liters_val,
+        "issue": message,
+    }

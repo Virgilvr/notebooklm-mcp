@@ -56,6 +56,10 @@ class UploadResult(BaseModel):
     batch_id: str
     total_rows: int
     saved: int
+    dropped_datetime: int = Field(
+        default=0,
+        description="Filas descartadas por fecha/hora inválida o no parseable",
+    )
     invalid_liters: int
     duplicates: int
     out_of_hours: int
@@ -73,3 +77,10 @@ class AuditSummary(BaseModel):
     total_cost: float | None
     records_by_vehicle: dict[str, Any]
     recent_batches: list[str]
+
+
+class PaginatedFuelRecords(BaseModel):
+    total: int
+    skip: int
+    limit: int
+    items: list[FuelRecordOut]
