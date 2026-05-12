@@ -1,8 +1,11 @@
+x-db-url: &db-url
+  DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-fuel_user}:${POSTGRES_PASSWORD:?Debe definir POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-fuel_audit}"
+
 services:
 
   # ── Base de datos ──────────────────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.4-alpine
     container_name: fuel_audit_postgres
     restart: unless-stopped
     environment:
@@ -12,8 +15,10 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+    # Puerto NOT expuesto al host por defecto.
+    # Descomentar solo en desarrollo local si se necesita acceso directo con psql/DBeaver.
+    # ports:
+    #   - "${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fuel_user} -d ${POSTGRES_DB:-fuel_audit}"]
       interval: 10s
@@ -32,13 +37,14 @@ services:
     container_name: fuel_audit_migrate
     command: ["alembic", "upgrade", "head"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fuel_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fuel_audit}
+      <<: *db-url
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - fuel_net
-    restart: on-failure
+    # "no" evita reintentos que podrían corromper migraciones parciales
+    restart: "no"
 
   # ── API ────────────────────────────────────────────────────────────────────
   api:
@@ -49,13 +55,14 @@ services:
     container_name: fuel_audit_api
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fuel_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fuel_audit}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      <<: *db-url
+      CORS_ORIGINS: ${CORS_ORIGINS:?Debe definir CORS_ORIGINS en .env (ej: https://miapp.com)}
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
       ALLOWED_HOUR_START: ${ALLOWED_HOUR_START:-6}
       ALLOWED_HOUR_END: ${ALLOWED_HOUR_END:-20}
       MIN_LITERS: ${MIN_LITERS:-1.0}
       MAX_LITERS: ${MAX_LITERS:-500.0}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
@@ -77,18 +84,20 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # ── pgAdmin (opcional — solo para desarrollo) ─────────────────────────────
+  # ── pgAdmin (solo perfil dev — nunca en producción) ───────────────────────
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:8.12
     container_name: fuel_audit_pgadmin
     profiles: ["dev"]
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@fuel.local}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
-      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Debe definir PGADMIN_PASSWORD en .env}
+      # SERVER_MODE=True activa autenticación — requerido aunque sea dev
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "True"
     ports:
-      - "${PGADMIN_PORT:-5050}:80"
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
     depends_on:
       postgres:
         condition: service_healthy

@@ -66,14 +66,19 @@ setup:
 	fi
 
 # ── Build ─────────────────────────────────────────────────────────────────────
-build: setup
+# build NO depende de setup para evitar que CI cree un .env silencioso
+# con credenciales de ejemplo y continúe el build sin error.
+build:
+	@test -f $(ENV_FILE) || { echo "❌  Falta .env — ejecutar: make setup"; exit 1; }
 	$(COMPOSE) build --no-cache
 
 # ── Ciclo de vida ─────────────────────────────────────────────────────────────
-up: setup
+up:
+	@test -f $(ENV_FILE) || { echo "❌  Falta .env — ejecutar: make setup"; exit 1; }
 	$(COMPOSE) up -d --remove-orphans
 
-dev: setup
+dev:
+	@test -f $(ENV_FILE) || { echo "❌  Falta .env — ejecutar: make setup"; exit 1; }
 	$(COMPOSE) --profile dev up -d --remove-orphans
 
 down:
@@ -108,7 +113,7 @@ migrate-downgrade:
 ifndef rev
 	$(error Uso: make migrate-downgrade rev=<revision_id o -1>)
 endif
-	$(COMPOSE) run --rm $(API_SVC) alembic downgrade $(rev)
+	$(COMPOSE) run --rm $(API_SVC) alembic downgrade '$(rev)'
 
 # ── Shells ────────────────────────────────────────────────────────────────────
 shell:

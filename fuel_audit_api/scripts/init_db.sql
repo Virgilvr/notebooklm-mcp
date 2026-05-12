@@ -6,10 +6,19 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pg_stat_statements";
 
--- Configuración de timezone por defecto para la base de datos
-ALTER DATABASE fuel_audit SET timezone TO 'UTC';
+-- Configuración de timezone: usar current_database() para ser agnóstico al nombre de la DB.
+-- Evita hardcodear 'fuel_audit' cuando POSTGRES_DB es configurable.
+DO $$
+BEGIN
+    EXECUTE format(
+        'ALTER DATABASE %I SET timezone TO ''UTC''',
+        current_database()
+    );
+END
+$$;
 
--- Rol de solo lectura para reportes/BI (opcional)
+-- Rol de solo lectura para reportes/BI.
+-- Para usarlo: CREATE USER reporter WITH PASSWORD '...'; GRANT fuel_readonly TO reporter;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fuel_readonly') THEN
