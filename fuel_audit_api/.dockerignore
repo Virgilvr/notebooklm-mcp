@@ -1,0 +1,40 @@
+# Control de versiones
+.git
+.gitignore
+
+# Entorno virtual y caché Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv
+venv
+env
+
+# Variables de entorno (nunca incluir en la imagen)
+.env
+*.env
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Herramientas de desarrollo
+.ruff_cache
+.mypy_cache
+.pytest_cache
+.coverage
+htmlcov/
+*.egg-info
+dist/
+build/
+
+# Documentación y scripts locales
+docs/
+*.md
+Makefile
+
+# Datos de prueba
+sample_data.csv
