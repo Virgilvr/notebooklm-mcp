@@ -357,6 +357,7 @@ Your docs are always current. No training cutoff. No hallucinations. Perfect for
 - 🛠️ [**Tool Reference**](./docs/tools.md) — Complete MCP API
 - 🔧 [**Configuration**](./docs/configuration.md) — Environment variables
 - 🐛 [**Troubleshooting**](./docs/troubleshooting.md) — Common issues
+- 💬 [**WhatsApp Connector**](./docs/whatsapp-connector.md) — Send/receive WhatsApp via MCP
 
 ---
 
