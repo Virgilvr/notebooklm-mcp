@@ -1,3 +1,0 @@
-[submodule "integrations/whatsapp-mcp"]
-	path = integrations/whatsapp-mcp
-	url = https://github.com/lharries/whatsapp-mcp

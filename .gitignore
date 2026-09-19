@@ -14,7 +14,8 @@ data/
 browser_state/
 chrome_profile/
 .notebooklm-mcp/
-.claude/
+.claude/*
+!.claude/settings.json
 CLAUDE.md
 
 # IDE
@@ -43,3 +44,8 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# WhatsApp connector: session credentials and message history must never be
+# committed, logged, or backed up alongside the code.
+integrations/whatsapp-mcp/whatsapp-bridge/store/
+*.db
