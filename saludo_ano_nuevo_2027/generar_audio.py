@@ -112,8 +112,8 @@ def aplausos():
             sumar(out, paneo(banco[rng.integers(90)] * g, p), t)
             t += per * rng.normal(1, .07)
     D = C.DURACION
-    return reverb(out, .9, .4) * envolvente([(0, .35), (.6, 1), (3, .8), (5, .5), (9, .55),
-                                             (10.2, 1), (12, .8), (13.5, 1), (D, 1)])
+    return reverb(out, .9, .4) * envolvente([(0, .35), (.6, 1), (3, .8), (5, .5), (8.5, .55),
+                                             (9.6, 1), (11.3, .8), (12.6, 1), (D, 1)])
 
 FORM = {"e": (560, 1850, 2600), "a": (820, 1300, 2650), "u": (380, 850, 2400), "o": (540, 950, 2500)}
 
@@ -132,14 +132,14 @@ def grito(seg, f0, vocal):
 
 def multitud():
     out = np.zeros((N + SR, 2))
-    focos = [.5, 2.2, 6.1, 9.9, 12.1, 13.2, 14.3]      # la gente reacciona a los estallidos
+    focos = [.5, 2.2, 5.9, 9.5, 11.4, 12.4, 13.4]      # la gente reacciona a los estallidos
     for _ in range(190):
         t = rng.choice(focos) + rng.exponential(.55) if rng.random() < .75 else rng.uniform(0, C.DURACION - 1)
         mujer = rng.random() < .5
         f0 = rng.uniform(380, 640) if mujer else rng.uniform(190, 360)
         g = grito(rng.uniform(.7, 1.9), f0, rng.choice(list("eeaauo")))
         sumar(out, paneo(g * rng.uniform(.1, 1) ** 1.8, rng.uniform(-1, 1)), t)
-    for t in (2.5, 7.2, 10.3, 13.6, 14.6):             # silbidos de gente entre el publico
+    for t in (2.5, 7.2, 10.1, 12.8, 13.8):             # silbidos de gente entre el publico
         n = int(.55 * SR); u = np.arange(n) / n
         f = np.interp(u, [0, .3, .5, 1], [1500, 2700, 1900, 2900])
         sumar(out, paneo(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u) ** .5 * .35, rng.uniform(-.8, .8)), t)
@@ -240,7 +240,7 @@ def main():
     # limitador suave con anticipacion
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
     mez *= .85; pico = np.abs(mez).max(1)
-    g = np.minimum(1, .80 / (pico + 1e-9)); w = int(.008 * SR)
+    g = np.minimum(1, .76 / (pico + 1e-9)); w = int(.008 * SR)
     g = uniform_filter1d(minimum_filter1d(g, 2 * w), w)
     mez *= g[:, None]
     f = int(.05 * SR); mez[:f // 5] *= np.linspace(0, 1, f // 5)[:, None]

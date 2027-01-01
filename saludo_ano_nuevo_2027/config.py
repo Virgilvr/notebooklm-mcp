@@ -3,13 +3,13 @@ para cambiar texto, colores, duracion, explosiones y volumenes."""
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-SALIDA = BASE / "saludo_ano_nuevo_2027.mp4"
+SALIDA = BASE / "saludo_ano_nuevo_2027_asuncion.mp4"
 DIR_AUDIO = BASE / "audio"
 FUENTE = BASE / "fuentes" / "PlayfairDisplay.ttf"
 
 # ---------- Formato ----------
 ANCHO, ALTO, FPS = 1080, 1920, 30
-DURACION = 16.0          # segundos. Si se cambia, volver a correr generar_audio.py
+DURACION = 15.0          # segundos. Si se cambia, volver a correr generar_audio.py
 CRF = 19                 # calidad de video: menor = mejor y mas pesado
 HORIZONTE = 1560         # linea del agua (pixeles desde arriba)
 SEMILLA = 2027           # cambiarla produce otra ciudad y otras chispas
@@ -17,18 +17,14 @@ SEMILLA = 2027           # cambiarla produce otra ciudad y otras chispas
 # ---------- Textos ----------
 TITULO_1 = "¡FELIZ AÑO NUEVO"
 TITULO_2 = "2027!"
-PARRAFO_1 = ("A mis amigos, hermanos de la vida, compañeros de tantas historias y "
-             "momentos compartidos, les deseo de corazón un año lleno de salud, paz, "
-             "trabajo y bendiciones para cada uno y sus familias.")
-PARRAFO_2 = ("Que nunca nos falten los motivos para reunirnos, las ganas de reír, la "
-             "lealtad de siempre y esa amistad que el tiempo no cambia ni la distancia "
-             "debilita.")
-CIERRE = "¡Un abrazo grande, hermanos!"
+PARRAFO = ("Que este nuevo año llegue con salud, paz, trabajo y bendiciones "
+           "para todos.")
+CIERRE = "¡Un abrazo grande y que nunca falten motivos para celebrar!"
 
 # Segundo en que aparece cada texto (todos quedan hasta el final)
-T_TITULO, T_SUBE_TITULO = 0.35, 1.9
-T_PARRAFO_1, T_PARRAFO_2, T_CIERRE = 2.4, 6.0, 9.8
-TAM_TITULO_1, TAM_TITULO_2, TAM_PARRAFO, TAM_CIERRE = 92, 250, 47, 62
+T_TITULO, T_SUBE_TITULO = 0.35, 2.0
+T_PARRAFO, T_CIERRE = 2.8, 6.6
+TAM_TITULO_1, TAM_TITULO_2, TAM_PARRAFO, TAM_CIERRE = 92, 240, 56, 60
 COLOR_PARRAFO = (255, 250, 238)
 DEGRADE_DORADO = [(255, 246, 205), (255, 214, 120), (226, 160, 52), (255, 226, 150)]
 
@@ -45,32 +41,32 @@ COLORES = {
 # Tipos: esfera, crisantemo, sauce, anillo, crepitante
 # La imagen Y el sonido salen de esta misma lista: siempre quedan sincronizados.
 EXPLOSIONES = [
-    (0.35, .50, .30, 1.25, "dorado",   "crisantemo"),
-    (1.00, .20, .20, 0.75, "rojo",     "esfera"),
-    (1.35, .82, .24, 0.80, "azul",     "esfera"),
-    (2.10, .55, .10, 0.95, "plateado", "crepitante"),
-    (3.00, .16, .33, 0.80, "dorado",   "sauce"),
-    (3.60, .85, .14, 0.85, "rojo",     "anillo"),
-    (4.40, .35, .09, 0.90, "azul",     "crisantemo"),
-    (5.20, .80, .42, 0.75, "plateado", "esfera"),
-    (6.00, .20, .12, 1.00, "dorado",   "crepitante"),
-    (6.80, .72, .08, 0.80, "azul",     "anillo"),
-    (7.50, .14, .48, 0.75, "rojo",     "esfera"),
-    (8.20, .84, .22, 1.00, "dorado",   "sauce"),
-    (9.00, .38, .07, 0.85, "plateado", "crisantemo"),
-    (9.80, .50, .26, 1.30, "dorado",   "crisantemo"),
-    (10.40, .15, .22, 0.85, "azul",    "esfera"),
-    (10.80, .86, .36, 0.85, "rojo",    "esfera"),
+    (0.35, .50, .27, 1.25, "dorado",   "crisantemo"),
+    (1.00, .18, .17, 0.80, "rojo",     "esfera"),
+    (1.40, .83, .20, 0.85, "azul",     "esfera"),
+    (2.20, .55, .08, 0.95, "plateado", "crepitante"),
+    (3.00, .15, .34, 0.85, "dorado",   "sauce"),
+    (3.70, .86, .13, 0.90, "rojo",     "anillo"),
+    (4.40, .33, .08, 0.90, "azul",     "crisantemo"),
+    (5.20, .85, .40, 0.80, "plateado", "esfera"),
+    (5.90, .18, .12, 1.00, "dorado",   "crepitante"),
+    (6.60, .70, .08, 0.90, "azul",     "anillo"),
+    (7.30, .13, .44, 0.80, "rojo",     "esfera"),
+    (8.00, .85, .20, 1.00, "dorado",   "sauce"),
+    (8.70, .36, .07, 0.90, "plateado", "crisantemo"),
+    (9.40, .50, .24, 1.25, "dorado",   "crisantemo"),
+    (9.90, .14, .30, 0.90, "azul",     "esfera"),
+    (10.30, .87, .38, 0.90, "rojo",    "esfera"),
     # gran final
-    (11.60, .28, .10, 1.00, "plateado", "crepitante"),
-    (12.00, .74, .12, 1.05, "rojo",    "crisantemo"),
-    (12.35, .12, .40, 0.80, "dorado",  "esfera"),
-    (12.65, .88, .44, 0.80, "azul",    "esfera"),
-    (13.00, .50, .16, 1.45, "dorado",  "sauce"),
-    (13.40, .18, .14, 0.90, "rojo",    "anillo"),
-    (13.75, .84, .18, 1.00, "plateado", "crepitante"),
-    (14.20, .36, .24, 1.05, "azul",    "crisantemo"),
-    (14.55, .66, .09, 1.10, "dorado",  "crisantemo"),
+    (11.00, .26, .09, 1.00, "plateado", "crepitante"),
+    (11.40, .75, .11, 1.05, "rojo",    "crisantemo"),
+    (11.75, .12, .42, 0.85, "dorado",  "esfera"),
+    (12.05, .88, .45, 0.85, "azul",    "esfera"),
+    (12.40, .50, .14, 1.45, "dorado",  "sauce"),
+    (12.75, .17, .13, 0.95, "rojo",    "anillo"),
+    (13.05, .84, .16, 1.00, "plateado", "crepitante"),
+    (13.45, .34, .22, 1.05, "azul",    "crisantemo"),
+    (13.80, .66, .09, 1.10, "dorado",  "crisantemo"),
 ]
 SUBIDA = 1.05            # segundos que tarda el cohete en subir (silbido)
 
@@ -83,4 +79,4 @@ VOLUMEN = {
     "voces":       -3.0,   # "¡Feliz Año Nuevo!"
     "musica":      -8.0,
 }
-VOCES_EN = [0.9, 5.4, 11.9]  # segundos en que la multitud grita la frase
+VOCES_EN = [0.9, 5.3, 11.2]  # segundos en que la multitud grita la frase
