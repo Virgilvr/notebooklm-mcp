@@ -1,0 +1,6 @@
+*.mp4
+__pycache__/
+cuadro_*.png
+audio/*.wav
+!audio/musica.wav
+*.zip
