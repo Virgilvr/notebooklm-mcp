@@ -11,8 +11,8 @@ FUENTE = BASE / "fuentes" / "PlayfairDisplay.ttf"
 ANCHO, ALTO, FPS = 1080, 1920, 30
 DURACION = 15.0          # segundos. Si se cambia, volver a correr generar_audio.py
 CRF = 19                 # calidad de video: menor = mejor y mas pesado
-HORIZONTE = 1560         # linea del agua (pixeles desde arriba)
-SEMILLA = 2027           # cambiarla produce otra ciudad y otras chispas
+HORIZONTE = 1600         # linea del agua (pixeles desde arriba)
+SEMILLA = 2027           # cambiarla produce otras chispas y otra gente
 
 # ---------- Textos ----------
 TITULO_1 = "¡FELIZ AÑO NUEVO"
@@ -24,9 +24,13 @@ CIERRE = "¡Un abrazo grande y que nunca falten motivos para celebrar!"
 # Segundo en que aparece cada texto (todos quedan hasta el final)
 T_TITULO, T_SUBE_TITULO = 0.35, 2.0
 T_PARRAFO, T_CIERRE = 2.8, 6.6
-TAM_TITULO_1, TAM_TITULO_2, TAM_PARRAFO, TAM_CIERRE = 92, 240, 56, 60
+TAM_TITULO_1, TAM_TITULO_2, TAM_PARRAFO, TAM_CIERRE = 92, 205, 50, 54
 COLOR_PARRAFO = (255, 250, 238)
 DEGRADE_DORADO = [(255, 246, 205), (255, 214, 120), (226, 160, 52), (255, 226, 150)]
+
+# Credito de la foto: lo exige su licencia (CC BY-SA 3.0). Aparece chico al final.
+CREDITO = "Palacio de López, foto base: rodoluca / Wikimedia, CC BY-SA 3.0"
+T_CREDITO = 11.0
 
 # ---------- Colores de los fuegos (RGB, 0 a 1) ----------
 COLORES = {
